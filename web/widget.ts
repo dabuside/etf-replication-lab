@@ -11,13 +11,31 @@
  *   repainting Canvas 2D charts on theme switches.
  * - Emits `composed: true` CustomEvents (`lab:ready`, `lab:error`, `lab:navigate`).
  */
-import '@awesome.me/webawesome/dist/components/badge/badge.js';
-import '@awesome.me/webawesome/dist/components/button/button.js';
-import '@awesome.me/webawesome/dist/components/callout/callout.js';
-import '@awesome.me/webawesome/dist/components/input/input.js';
-import '@awesome.me/webawesome/dist/components/option/option.js';
-import '@awesome.me/webawesome/dist/components/select/select.js';
-import '@awesome.me/webawesome/dist/components/skeleton/skeleton.js';
+const WA_LOADERS: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
+  ['wa-badge', () => import('@awesome.me/webawesome/dist/components/badge/badge.js')],
+  ['wa-button', () => import('@awesome.me/webawesome/dist/components/button/button.js')],
+  ['wa-callout', () => import('@awesome.me/webawesome/dist/components/callout/callout.js')],
+  ['wa-input', () => import('@awesome.me/webawesome/dist/components/input/input.js')],
+  ['wa-option', () => import('@awesome.me/webawesome/dist/components/option/option.js')],
+  ['wa-select', () => import('@awesome.me/webawesome/dist/components/select/select.js')],
+  ['wa-skeleton', () => import('@awesome.me/webawesome/dist/components/skeleton/skeleton.js')],
+];
+
+let waReadyPromise: Promise<void> | null = null;
+
+/** Only dynamically import & define `wa-*` components not already registered by the host shell. */
+function ensureWaComponents(): Promise<void> {
+  if (!waReadyPromise) {
+    waReadyPromise = Promise.all(
+      WA_LOADERS.map(async ([tag, load]) => {
+        if (typeof customElements !== 'undefined' && !customElements.get(tag)) {
+          await load();
+        }
+      }),
+    ).then(() => undefined);
+  }
+  return waReadyPromise;
+}
 import waThemeCss from '@awesome.me/webawesome/dist/styles/themes/default.css?inline';
 import labStyleCss from './style.css?inline';
 
@@ -287,7 +305,7 @@ class EtfReplicationLabElement extends HTMLElement {
   private async hydrate(): Promise<void> {
     const url = resolveDatasetUrl(this.getAttribute('data-url'));
     try {
-      const data = await loadDataset(url);
+      const [data] = await Promise.all([loadDataset(url), ensureWaComponents()]);
       this.labData = data;
       const g = globalThis as unknown as { LAB_DATA: LabData; EtfLab: EtfLabGlobal };
       g.LAB_DATA = data;

@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "dev"]
   push:
-    branches: ["main"]
+    branches: ["main", "dev"]
 
 permissions:
   contents: read
@@ -31,15 +31,15 @@ jobs:
       - name: Unit tests
         run: npm run test
 
-      - name: Build single-file site
+      - name: Build single-file site & widget
         run: npm run build
 
       - name: Headless smoke test
         run: npm run smoke
 
-      - name: Upload built HTML preview artifact
+      - name: Upload built dist preview artifact
         uses: actions/upload-artifact@v4
         with:
           name: etf-replication-lab-preview
-          path: dist/index.html
+          path: dist
           retention-days: 14
