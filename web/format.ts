@@ -1,5 +1,6 @@
 /**
- * Formatting, provenance badges, HTML escaping, and shared UI constants.
+ * Formatting, provenance badges, HTML escaping, scoped root lookup,
+ * and shared UI constants.
  */
 import type { Provenance } from '../src/types.ts';
 
@@ -12,6 +13,19 @@ export const CAPITAL_PRESETS = [
   5_000_000,
   10_000_000,
 ] as const;
+
+type RenderRoot = Document | ShadowRoot;
+
+let activeRoot: RenderRoot | null = null;
+
+export function setRenderRoot(root: RenderRoot | null): void {
+  activeRoot = root;
+}
+
+export function getRenderRoot(): RenderRoot | null {
+  if (activeRoot) return activeRoot;
+  return typeof document !== 'undefined' ? document : null;
+}
 
 export function escapeHtml(text: string): string {
   return text
@@ -60,7 +74,8 @@ export function capitalLabel(v: number): string {
 }
 
 export function $(id: string): HTMLElement {
-  const el = document.getElementById(id);
+  const root = getRenderRoot();
+  const el = root ? root.getElementById(id) : null;
   if (!el) throw new Error(`missing element #${id}`);
   return el;
 }

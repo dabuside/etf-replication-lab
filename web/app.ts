@@ -1,10 +1,9 @@
 /**
- * 159201 replication lab entry point.
+ * 159201 replication lab standalone entry point.
  *
  * Honours the two-inputs-only contract: capital + method are the only controls.
- * Static panels render once on boot, method-only panels (backtest + charts)
- * re-render only when the method changes, and capital-sensitive panels share
- * a single `EtfLab.compute()` call per update.
+ * Also wires the standalone Light/Dark theme toggle so Canvas charts repaint
+ * using live CSS Design Tokens.
  */
 import type { ReplicationMethod } from '../src/types.ts';
 import { $, CAPITAL_PRESETS, capitalLabel } from './format.ts';
@@ -23,6 +22,8 @@ import {
   renderVerdict,
 } from './panels.ts';
 import type { AppState } from './types.ts';
+
+const THEME_STORAGE_KEY = 'preferred-theme';
 
 const state: AppState = {
   capital: 1_000_000,
@@ -55,7 +56,52 @@ function renderDynamic(opts: { methodChanged?: boolean } = {}): void {
   syncQuickButtons();
 }
 
+function resolveInitialTheme(): 'dark' | 'light' {
+  try {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(THEME_STORAGE_KEY) : null;
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Ignore storage restriction in sandboxed origins.
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return 'light';
+}
+
+function setupStandaloneTheme(): void {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  const toggleBtn = document.getElementById('themeToggle');
+  let current = resolveInitialTheme();
+
+  const apply = (theme: 'dark' | 'light', repaint: boolean): void => {
+    current = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    if (toggleBtn) {
+      toggleBtn.textContent = theme === 'dark' ? '☀️ 亮色模式' : '🌙 暗色模式';
+    }
+    if (repaint) {
+      renderBacktest(state.method);
+    }
+  };
+
+  apply(current, false);
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const next: 'dark' | 'light' = current === 'dark' ? 'light' : 'dark';
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage error.
+      }
+      apply(next, true);
+    });
+  }
+}
+
 function boot(): void {
+  setupStandaloneTheme();
+
   const methodSel = $('method') as HTMLSelectElement;
   for (const m of EtfLab.ALL_METHODS) {
     const opt = document.createElement('option');

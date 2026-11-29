@@ -1,7 +1,9 @@
 /**
- * Zero-dependency Canvas line/drawdown charting with O(N) drawdown computation
- * and HiDPI (Retina) scaling.
+ * Zero-dependency Canvas line/drawdown charting with O(N) drawdown computation,
+ * HiDPI (Retina) scaling, and live CSS Design Token color resolution for
+ * Light/Dark theme synchronization across standalone and Shadow DOM mounts.
  */
+import { getRenderRoot } from './format.ts';
 import type { LabCurvePoint } from './types.ts';
 
 export interface ChartSeries {
@@ -13,6 +15,43 @@ export interface ChartSeries {
 export interface PlottedPoint {
   date: string;
   v: number;
+}
+
+interface ChartThemeColors {
+  grid: string;
+  axisText: string;
+  legendText: string;
+  series1: string;
+  series2: string;
+}
+
+function readChartTheme(canvas: HTMLCanvasElement): ChartThemeColors {
+  const fallback: ChartThemeColors = {
+    grid: '#e3e8ef',
+    axisText: '#5b6b82',
+    legendText: '#1a2332',
+    series1: '#3987e5',
+    series2: '#d95926',
+  };
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return fallback;
+  }
+  try {
+    const cs = window.getComputedStyle(canvas);
+    const pick = (name: string, fb: string): string => {
+      const val = cs.getPropertyValue(name).trim();
+      return val.length > 0 ? val : fb;
+    };
+    return {
+      grid: pick('--viz-grid', pick('--line', fallback.grid)),
+      axisText: pick('--muted', fallback.axisText),
+      legendText: pick('--ink', fallback.legendText),
+      series1: pick('--viz-series-1', fallback.series1),
+      series2: pick('--viz-series-2', fallback.series2),
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 /**
@@ -35,10 +74,13 @@ export function drawLineChart(
   series: ChartSeries[],
   opts: { drawdown?: boolean } = {},
 ): void {
-  const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
+  const root = getRenderRoot();
+  const canvas = (root ? root.getElementById(canvasId) : null) as HTMLCanvasElement | null;
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  const theme = readChartTheme(canvas);
 
   // Preserve logical dimensions across re-renders when HiDPI scaling is active.
   const logicalW = Number(canvas.getAttribute?.('width')) || canvas.width || 860;
@@ -89,9 +131,15 @@ export function drawLineChart(
   const Y = (v: number): number =>
     padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
 
+  const seriesColor = (si: number, fallbackColor: string): string => {
+    if (si === 0) return theme.series1 || fallbackColor;
+    if (si === 1) return theme.series2 || fallbackColor;
+    return fallbackColor;
+  };
+
   // Horizontal grid + y-axis ticks
-  ctx.strokeStyle = '#e3e8ef';
-  ctx.fillStyle = '#5b6b82';
+  ctx.strokeStyle = theme.grid;
+  ctx.fillStyle = theme.axisText;
   ctx.font = '11px sans-serif';
   ctx.lineWidth = 1;
   for (let g = 0; g <= 4; g++) {
@@ -108,7 +156,7 @@ export function drawLineChart(
   mapped.forEach((m, si) => {
     const s = series[si];
     if (!s || m.length === 0) return;
-    ctx.strokeStyle = s.color;
+    ctx.strokeStyle = seriesColor(si, s.color);
     ctx.lineWidth = si === 0 ? 2.2 : 1.5;
     ctx.beginPath();
     m.forEach((q, i) => {
@@ -123,7 +171,7 @@ export function drawLineChart(
   // X-axis date labels: drawn once (first, middle, last) to prevent overdraw
   const primary = mapped[0];
   if (primary && primary.length > 0) {
-    ctx.fillStyle = '#5b6b82';
+    ctx.fillStyle = theme.axisText;
     ctx.font = '11px sans-serif';
     const first = primary[0];
     const mid = primary[Math.floor(primary.length / 2)];
@@ -140,11 +188,11 @@ export function drawLineChart(
   // Legend
   ctx.font = '12px sans-serif';
   let lx = padL;
-  for (const s of series) {
-    ctx.fillStyle = s.color;
+  series.forEach((s, si) => {
+    ctx.fillStyle = seriesColor(si, s.color);
     ctx.fillRect(lx, 6, 14, 8);
-    ctx.fillStyle = '#1a2332';
+    ctx.fillStyle = theme.legendText;
     ctx.fillText(s.label, lx + 18, 14);
     lx += 18 + ctx.measureText(s.label).width + 22;
-  }
+  });
 }

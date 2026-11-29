@@ -1,7 +1,6 @@
 /**
- * Produces dist/index.html: a single self-contained page with no backend, no
- * CDN and no runtime fetch. The model bundle, the transpiled modular frontend
- * and the trimmed dataset are all inlined, so the file opens straight from disk.
+ * Produces dist/index.html (single self-contained page) AND
+ * dist/dataset.trimmed.json (consumed by dist/widget.js via import.meta.url).
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -10,6 +9,7 @@ import { bundleClassicScript, syntaxCheckScript } from './transpile.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'dist', 'index.html');
+const OUT_DATA = join(ROOT, 'dist', 'dataset.trimmed.json');
 
 /** Ordered frontend modules bundled into the single inline app script. */
 const WEB_SOURCES = [
@@ -90,7 +90,9 @@ async function main(): Promise<void> {
   const dataset = JSON.parse(
     await readFile(join(ROOT, 'data', 'derived', 'dataset.json'), 'utf8'),
   ) as Record<string, unknown>;
-  const payload = JSON.stringify(trimDataset(dataset)).replace(/</g, '\\u003c');
+  const trimmed = trimDataset(dataset);
+  const rawJson = JSON.stringify(trimmed);
+  const payload = rawJson.replace(/</g, '\\u003c');
 
   // Syntax-check the bundled app in OS temp dir so dist/ stays completely clean.
   await syntaxCheckScript(appJs, 'app');
@@ -102,9 +104,12 @@ async function main(): Promise<void> {
     .replace('/*__APP__*/', appJs);
 
   await mkdir(join(ROOT, 'dist'), { recursive: true });
-  await writeFile(OUT, out, 'utf8');
+  await Promise.all([
+    writeFile(OUT, out, 'utf8'),
+    writeFile(OUT_DATA, rawJson, 'utf8'),
+  ]);
   console.log(
-    `wrote dist/index.html (${(out.length / 1024).toFixed(0)} KB; app ${(appJs.length / 1024).toFixed(0)} KB, data ${(payload.length / 1024).toFixed(0)} KB)`,
+    `wrote dist/index.html (${(out.length / 1024).toFixed(0)} KB; app ${(appJs.length / 1024).toFixed(0)} KB, data ${(payload.length / 1024).toFixed(0)} KB) + dist/dataset.trimmed.json`,
   );
 }
 
