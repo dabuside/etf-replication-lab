@@ -25,7 +25,10 @@
   --viz-series-1: #3987e5;
   --viz-series-2: #d95926;
   --font-ui: var(--font-sans, 'Inter', "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif);
-  --wa-color-surface-default: var(--card);
+  --wa-color-surface-default: #ffffff;
+  --wa-color-surface-raised: #ffffff;
+  --wa-color-surface-lowered: #f1f5f9;
+  --wa-color-border-normal: rgba(15, 23, 42, 0.16);
   --wa-color-text-normal: var(--ink);
   --wa-color-text-quiet: var(--muted);
   --wa-color-brand-fill-loud: var(--accent);
@@ -52,7 +55,10 @@
   --viz-grid: rgba(255, 255, 255, 0.09);
   --viz-series-1: #3987e5;
   --viz-series-2: #d95926;
-  --wa-color-surface-default: var(--card);
+  --wa-color-surface-default: #0f172a;
+  --wa-color-surface-raised: #1e293b;
+  --wa-color-surface-lowered: #0b1120;
+  --wa-color-border-normal: rgba(255, 255, 255, 0.16);
   --wa-color-text-normal: var(--ink);
   --wa-color-text-quiet: var(--muted);
   --wa-color-brand-fill-loud: var(--accent);
@@ -228,4 +234,21 @@ ul.assume { font-size: 13.5px; padding-left: 20px; color: var(--ink); }
 .widget-loading wa-skeleton {
   height: 72px;
   --border-radius: 10px;
+}
+
+/* High-contrast button inside the always-dark-blue .hero banner (both Light & Dark mode) */
+.hero wa-button::part(base) {
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  font-weight: 500;
+}
+.hero wa-button::part(base):hover {
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.48);
+  border-color: #ffffff;
+}
+.hero wa-button::part(base):focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
